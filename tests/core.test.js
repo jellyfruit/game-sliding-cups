@@ -1,7 +1,7 @@
 // Core logic tests (no browser, no packages). Run: node tests/core.test.js
 const assert = require('assert');
 const SC = require('./_load').loadCore();
-const { CONFIG, Physics, Game, Flow, Profile, Modes, makeRng } = SC;
+const { CONFIG, Physics, Game, Flow, Profile, Modes, Ults, makeRng } = SC;
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n      ' + e.message); process.exitCode = 1; } };
 
@@ -180,13 +180,14 @@ test('setKinds: only the given creatures spawn', () => {
   const g = newGame({ kinds: [2, 5] }); for (let i = 0; i < 300; i++) assert.ok([2, 5].includes(g.mode.pickNext(g).kind));
 });
 test('setKinds: empty / invalid → falls back to the first', () => { const g = newGame(); Game.setKinds(g, []); assert.deepStrictEqual(g.kinds, [0]); Game.setKinds(g, [99, -1]); assert.deepStrictEqual(g.kinds, [0]); });
-test('unlock prices: 7 creatures for VP, first 2 free, increasing; the finale creature last and never for sale', () => {
+test('unlock prices: 7 creatures for VP, first 2 free, increasing; the finale creature (7) never for sale; Septyx (8) post-game for 1200', () => {
   const u = CONFIG.vp.unlockCost, NB = Profile.NB; assert.strictEqual(u.length, CONFIG.kinds.length); assert.strictEqual(NB, 7); assert.ok(u[0] === 0 && u[1] === 0); for (let i = 3; i < NB; i++) assert.ok(u[i] > u[i - 1]);
-  assert.strictEqual(Profile.CHIMERA, CONFIG.kinds.length - 1); assert.strictEqual(CONFIG.kinds[Profile.CHIMERA].id, 'chimera'); assert.strictEqual(u[Profile.CHIMERA], null);
-  assert.ok(CONFIG.kinds.every((k, i) => !k.finale === (i < NB))); assert.strictEqual(CONFIG.ults.kinds[Profile.CHIMERA], 'three');
+  assert.strictEqual(Profile.CHIMERA, 7); assert.strictEqual(CONFIG.kinds[Profile.CHIMERA].id, 'chimera'); assert.strictEqual(u[Profile.CHIMERA], null);
+  assert.strictEqual(CONFIG.kinds.length, 9); assert.strictEqual(CONFIG.kinds[8].id, 'septyx'); assert.deepStrictEqual(Profile.POST, [8]); assert.strictEqual(u[8], 1200); assert.strictEqual(CONFIG.ults.kinds[8], 'chain');
+  assert.ok(CONFIG.kinds.every((k, i) => !(k.finale || k.postgame) === (i < NB))); assert.strictEqual(CONFIG.ults.kinds[Profile.CHIMERA], 'three');
 });
-test('default creature count never includes the finale creature', () => { const g = newGame({ nKinds: 99 }); assert.ok(!g.kinds.includes(Profile.CHIMERA)); assert.strictEqual(g.kinds.length, Profile.NB); });
-test('no level uses the finale creature', () => { for (const lv of CONFIG.levels) assert.ok(!lv.kinds.includes(Profile.CHIMERA) && !(lv.cups || []).some(c => c[0] === Profile.CHIMERA), lv.id); });
+test('default creature count never includes the finale creature', () => { const g = newGame({ nKinds: 99 }); assert.ok(!g.kinds.includes(Profile.CHIMERA) && !g.kinds.includes(8)); assert.strictEqual(g.kinds.length, Profile.NB); });
+test('no level uses the finale creature or Septyx', () => { for (const lv of CONFIG.levels) for (const K of [Profile.CHIMERA, 8]) assert.ok(!lv.kinds.includes(K) && !(lv.cups || []).some(c => c[0] === K), lv.id); });
 
 console.log('Levels (chapter 1 tutorial)');
 const LV = CONFIG.levels, lvIdx = (id) => LV.findIndex(l => l.id === id);
@@ -658,6 +659,39 @@ test('Three Heads: the cup splits in three; a head that touches a piece becomes 
   assert.ok(ev.some(e => e.type === 'merge' && e.kind === 1 && e.tier === 3), 'centre head merged with the bishop'); assert.ok(ev.some(e => e.type === 'merge' && e.kind === 2 && e.tier === 1), 'left head merged with the pawn');
   const rest = g.world.cups.filter(c => !c.held); assert.ok(rest.some(c => c.kind === 7 && c.tier === 1 && !c.mimic), 'the right head stopped as a chimera'); assert.ok(!rest.some(c => c.mimic));
 });
+test('Seven-Tail Chain: fires only when the cup rests; hops to the nearest unhit piece within reach, one per hopT, up to 7; each keeps its tier; stone falls away', () => {
+  const g = ultGame(); Game.setKinds(g, [0, 8]); g.ult[8] = UC.full; assert.strictEqual(Game.ultFull(8), UC.full); g.held.kind = 0; g.held.tier = 0; Game.armUlt(g, 8);
+  const R = UC.chain.reach, row = [];                                    // a snake of 10 pieces 60 apart (rows 100 apart) starting above where the cup stops (300, 422), and one far away
+  for (let i = 0; i < 10; i++) row.push(addCup(g, 1 + (i % 2), i % 2, i < 5 ? 330 + i * 60 : 570 - (i - 5) * 60, i < 5 ? 330 : 230));
+  const far = addCup(g, 2, 2, 560, 640); row[3].stone = true; row[5].stone = true;
+  fireAt(g, 0, -800); let ev = []; for (let i = 0; i < 600 && !ev.some(e => e.type === 'ultimate'); i++) ev.push(...Game.update(g, 1 / 60));
+  const shot = g.world.cups.find(c => c.kind === 8); assert.ok(shot && !shot.vx && !shot.vy, 'cast on rest: the cup itself is a septyx');
+  assert.ok(Ults.busy(g)); assert.strictEqual(g.phase, 'flying');
+  ev = run(g, UC.chain.hopT * 1.5); assert.strictEqual(ev.filter(e => e.type === 'chainhop').length, 1, 'one hop per hopT');
+  ev = ev.concat(run(g, UC.chain.hopT * (UC.chain.hops + 3)));
+  const hops = ev.filter(e => e.type === 'chainhop'); assert.strictEqual(hops.length, UC.chain.hops); assert.ok(!Ults.busy(g));
+  for (const h of hops) assert.ok(Math.hypot(h.x - h.x0, h.y - h.y0) <= R + 1e-6, 'each hop within reach');
+  assert.strictEqual(new Set(hops.map(h => h.id)).size, hops.length, 'never the same piece twice');
+  assert.strictEqual(far.kind, 2, 'out of reach: untouched'); assert.ok(!row[3].stone && !row[5].stone, 'stone fell away'); assert.deepStrictEqual(hops.map(h => h.id), row.slice(0, 7).map(c => c.id), 'nearest first, along the snake'); assert.ok(row.slice(7).every(c => c.kind !== 8), 'stops after 7');
+  const hit = g.world.cups.filter(c => hops.some(h => h.id === c.id)); assert.ok(hit.every(c => c.kind === 8 && !c.stone));
+});
+test('Seven-Tail Chain: hops pick the nearest piece and stop early when none is in reach', () => {
+  const g = ultGame(); Game.setKinds(g, [8]); g.ult[8] = UC.full; g.held.kind = 8; Game.armUlt(g, 8);
+  clearTable(g); const a = addCup(g, 0, 0, 300, 400), b = addCup(g, 1, 1, 300, 400 - 120), c = addCup(g, 2, 2, 300, 400 + 160), d = addCup(g, 1, 0, 300 + 30, 400 - 120 - UC.chain.reach - 60);
+  const out = []; Ults.cast(g, 8, { x: a.x, y: a.y }, a, null, out); assert.strictEqual(a.kind, 8);
+  const ev = run(g, 2); const hops = ev.filter(e => e.type === 'chainhop').map(e => e.id);
+  assert.deepStrictEqual(hops, [b.id], 'nearest first (b, 120 away); from b nothing is in reach (c 280, d 261), so the chain stops although c was near the start');
+  assert.deepStrictEqual([b.kind, b.tier, c.kind, d.kind], [8, 1, 2, 1]); assert.ok(!Ults.busy(g));
+});
+test('migrate v11: kind arrays grow to 9; old saves keep Septyx locked; a bought Septyx needs v11 + the finale; idempotent; backup codes round-trip', () => {
+  const S = 8, a = Profile.migrate({ v: 10, finaleCleared: true, vp: 50, unlocked: [0, 1, 2, 7, 8], active: [0, 8], seen: [2, 1, 0, -1, -1, -1, -1, 3] });
+  assert.strictEqual(a.v, 11); assert.strictEqual(a.seen.length, 9); assert.strictEqual(a.seen[S], -1); assert.deepStrictEqual([a.unlocked, a.active], [[0, 1, 2, 7], [0]]);
+  const b = Profile.migrate({ v: 11, finaleCleared: false, unlocked: [0, 1, 8], active: [8], seen: [0, 0, -1, -1, -1, -1, -1, -1, 4] }); assert.deepStrictEqual([b.unlocked, b.active, b.seen[S]], [[0, 1], [0], -1]);
+  const c = Profile.migrate({ v: 11, finaleCleared: true, unlocked: [0, 1, 7, 8], active: [7, 8], seen: [0, 0, -1, -1, -1, -1, -1, 0, 5] }); assert.deepStrictEqual([c.unlocked, c.active, c.seen[S]], [[0, 1, 7, 8], [7, 8], 5]);
+  assert.deepStrictEqual(Profile.migrate(JSON.parse(JSON.stringify(c))), c); assert.deepStrictEqual(Profile.migrate(JSON.parse(JSON.stringify(a))), a);
+  const r = Profile.importCode(Profile.exportCode(c)); assert.ok(r.ok); assert.deepStrictEqual(r.profile, c);
+  assert.strictEqual(Profile.fresh(0).seen.length, 9);
+});
 test('Undo after an ultimate shot restores the gauge and the table', () => {
   const g = ultGame(); g.ult[0] = UC.full; Game.armUlt(g, 0); const c = addCup(g, 1, 0, 300, 420); fireAt(g, 0, -1100); run(g, 1);
   g.items = ['undo']; assert.ok(Game.useItem(g, 'undo')); assert.strictEqual(g.ult[0], UC.full); const back = g.world.cups.filter(c => !c.held);
@@ -723,9 +757,19 @@ test('toggleKind: at most CONFIG.team.max (4) in battle', () => {
   for (const i of [1, 2, 3]) assert.ok(Profile.toggleKind(p, i)); assert.ok(!Profile.toggleKind(p, 4)); assert.deepStrictEqual(p.active, [0, 1, 2, 3]);
   assert.ok(Profile.toggleKind(p, 1)); assert.ok(Profile.toggleKind(p, 5)); assert.deepStrictEqual(p.active, [0, 2, 3, 5]);
 });
+test('Septyx in Capture Beasts: only after the finale, 1200 VP, any order; never the sequential next; Chimera rules unchanged', () => {
+  const S = 8, p = P0(); p.vp = 5000;
+  assert.ok(!Profile.postOpen(p, S)); assert.ok(!Profile.buy(p, S)); assert.strictEqual(p.vp, 5000); assert.strictEqual(Profile.nextLockedKind(p), 2);
+  assert.ok(!Profile.see(p, S, 0)); assert.strictEqual(p.seen[S], -1);
+  Profile.unlockChimera(p); assert.ok(Profile.postOpen(p, S)); assert.ok(!p.unlocked.includes(S));
+  p.vp = 1199; assert.ok(!Profile.buy(p, S)); p.vp = 1200; assert.ok(Profile.buy(p, S)); assert.strictEqual(p.vp, 0); assert.deepStrictEqual(p.unlocked, [0, 1, Profile.CHIMERA, S]); assert.strictEqual(p.seen[S], 0);
+  p.vp = 5000; assert.ok(!Profile.buy(p, S), 'only once'); assert.strictEqual(Profile.nextLockedKind(p), 2); assert.ok(Profile.buy(p, 2)); assert.ok(!Profile.buy(p, Profile.CHIMERA));
+  for (let i = 3; i < Profile.NB; i++) { p.vp = 1e5; assert.ok(Profile.buy(p, i)); } assert.strictEqual(Profile.nextLockedKind(p), -1);
+  assert.ok(Profile.toggleKind(p, S)); assert.ok(p.active.includes(S));
+});
 test('migrate v10: active capped at team.max (first ones in codex order), worn ≤ equip.slots; idempotent', () => {
   const raw = { v: 9, vp: 0, unlocked: [0, 1, 2, 3, 4, 5, 6], active: [6, 5, 4, 3, 2, 1, 0], equip: { eye: 1, coin: 2, grail: 1, hammer: 3 }, worn: ['hammer', 'eye', 'coin', 'grail'] };
-  const p = Profile.migrate(raw); assert.strictEqual(p.v, 10); assert.deepStrictEqual(p.active, [0, 1, 2, 3]); assert.deepStrictEqual(p.worn, ['hammer', 'eye', 'coin']);
+  const p = Profile.migrate(raw); assert.strictEqual(p.v, Profile.VERSION); assert.deepStrictEqual(p.active, [0, 1, 2, 3]); assert.deepStrictEqual(p.worn, ['hammer', 'eye', 'coin']);
   assert.deepStrictEqual(Profile.migrate(JSON.parse(JSON.stringify(p))), p);
   const q = Profile.migrate({ v: 9, unlocked: [0, 1, 2], active: [1, 2] }); assert.deepStrictEqual(q.active, [1, 2]);   // within the cap: unchanged
   const r = Profile.importCode(Profile.exportCode(p)); assert.ok(r.ok); assert.deepStrictEqual(r.profile, p);

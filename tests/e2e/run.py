@@ -362,12 +362,12 @@ async def t_codex(b):
     await pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('slidingcups.save'))||{};s.unlocked=[0,1,2];s.seen=[5,2,0,-1,-1,-1,-1];localStorage.setItem('slidingcups.save',JSON.stringify(s))}")
     await pg.reload(); await pg.wait_for_timeout(400); await enter(pg)
     await pg.click('[data-act="kinds"]'); await pg.wait_for_timeout(600)
-    check('creature rows show portraits; locked ones are silhouettes', await pg.evaluate("()=>[document.querySelectorAll('#ov img.pt').length, document.querySelectorAll('#ov img.pt.sil').length]") == [8, 5])
+    check('creature rows show portraits; locked ones are silhouettes', await pg.evaluate("()=>[document.querySelectorAll('#ov img.pt').length, document.querySelectorAll('#ov img.pt.sil').length]") == [9, 6])
     check('8th slot: Chimera silhouette "???", never for sale, cannot be added', await pg.evaluate("()=>{const r=[...document.querySelectorAll('#ov .row.pic')][7];return [r.disabled, r.querySelector('img.pt.sil')!=null, r.innerText.includes('???'), r.innerText.includes('Defeat the final boss to tame it.'), r.innerText.includes('Chimera'), !!document.querySelector('[data-act=\"buy:7\"],[data-act=\"kind:7\"]')]}") == [True, True, True, True, False, False])
     check('portrait art loads', await pg.evaluate("()=>[...document.querySelectorAll('#ov img.pt')].every(i=>i.complete&&i.naturalWidth>0)"))
     await pg.screenshot(path='/tmp/v/kinds.png')
     await pg.click('[data-act="codex"]'); await pg.wait_for_timeout(600); check('codex opens', await flow(pg) == 'codex')
-    check('codex shows 48 forms (Chimera locked), 10 discovered', await pg.evaluate("()=>[document.querySelectorAll('.codex img').length, document.querySelectorAll('.codex img:not(.sil)').length]") == [48, 10])
+    check('codex shows 54 forms (Chimera and Septyx locked), 10 discovered', await pg.evaluate("()=>[document.querySelectorAll('.codex img').length, document.querySelectorAll('.codex img:not(.sil)').length]") == [54, 10])
     check('codex Chimera row: ??? + finale hint', await pg.evaluate("()=>{const r=[...document.querySelectorAll('.codex .ck')][7].innerText;return r.includes('???')&&r.includes('Defeat the final boss')&&!r.includes('Chimera')}"))
     check('locked Chimera forms in the codex are dark silhouettes of its art', await pg.evaluate("()=>{const r=[...document.querySelectorAll('.codex .ck')][7];const im=[...r.querySelectorAll('img')];return im.length===6&&im.every(i=>i.classList.contains('sil')&&i.getAttribute('src').includes('chimera_t'))}"))
     await pg.screenshot(path='/tmp/v/codex.png')
@@ -384,7 +384,7 @@ async def t_prep(b):
     print('Prepare for battle (team 1-4, gear up to 3, phone layout)'); c, pg = await new_page(b, viewport={'width': 390, 'height': 844}); await fresh(pg)
     await pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('slidingcups.save'))||{};Object.assign(s,{vp:5,vpEarned:3000,unlocked:[0,1,2,3,4,5],active:[0,1,2,3,4,5],cleared:[...Array(8).keys()],stars:[1,1,1,1,1,1,1,1],equip:{eye:2,coin:1,grail:3,hammer:1},worn:['eye','coin','grail','hammer'],v:9});localStorage.setItem('slidingcups.save',JSON.stringify(s))}")
     await pg.reload(); await pg.wait_for_timeout(400); await enter(pg)
-    await pg.evaluate("()=>__act('ack:items')"); s = await save(pg); check('save v10 migration: team capped at 4 (codex order), gear at 3', s['v'] == 10 and s['active'] == [0, 1, 2, 3] and s['worn'] == ['eye', 'coin', 'grail'], s)
+    await pg.evaluate("()=>__act('ack:items')"); s = await save(pg); check('save v10 migration: team capped at 4 (codex order), gear at 3', s['v'] == 11 and s['active'] == [0, 1, 2, 3] and s['worn'] == ['eye', 'coin', 'grail'], s)
     await pg.click('[data-act="armory"]'); txt = await pg.inner_text('#ov')
     check('The Forge shows the VP still missing for an upgrade (5 VP held)', 'Upgrade · 200 VP' in txt and '195 more VP needed' in txt, txt[:400])
     await pg.click('[data-act="menu"]'); await pg.click('[data-act="kinds"]'); txt = await pg.inner_text('#ov')
@@ -459,7 +459,7 @@ async def t_unlock_hints(b):
     await pg.screenshot(path='/tmp/v/lockhint_zh_390.png')
     await c.close()
 
-ULT_SAVE = "()=>{const s=JSON.parse(localStorage.getItem('slidingcups.save'))||{};Object.assign(s,{v:10,vpEarned:10,unlocked:%s,active:%s,cleared:[...Array(8).keys()],stars:[1,1,1,1,1,1,1,1],ack:['items','ults','equip'],finaleCleared:true});localStorage.setItem('slidingcups.save',JSON.stringify(s))}"
+ULT_SAVE = "()=>{const s=JSON.parse(localStorage.getItem('slidingcups.save'))||{};Object.assign(s,{v:11,vpEarned:10,unlocked:%s,active:%s,cleared:[...Array(8).keys()],stars:[1,1,1,1,1,1,1,1],ack:['items','ults','equip'],finaleCleared:true});localStorage.setItem('slidingcups.save',JSON.stringify(s))}"
 async def ult_run(pg, team):                           # Classic with these creatures, ultimates unlocked, empty table
     await pg.evaluate(ULT_SAVE % (json.dumps(list(range(max(team) + 1))), json.dumps(team))); await pg.reload(); await pg.wait_for_timeout(400); await enter(pg)
     await start_run(pg); await pg.wait_for_timeout(200)
@@ -514,6 +514,56 @@ async def t_ults(b):
     await pg.screenshot(path='/tmp/v/tray_phone_last4.png')
     check('390 px: the last four creatures (longest names) + 2 items fit, names do not overlap', tray == [True, True, True], tray)
     check('no drawing errors (red bar) while casting', await pg.evaluate("()=>getComputedStyle(document.getElementById('err')).display") == 'none', await pg.inner_text('#err'))
+    await c.close()
+
+async def t_septyx(b):
+    print('Septyx (post-game creature: Capture Beasts, 1200 VP, prep, Seven-Tail Chain)'); c, pg = await new_page(b, viewport={'width': 390, 'height': 844}); await fresh(pg)
+    setsave = "(o)=>{const s=JSON.parse(localStorage.getItem('slidingcups.save'))||{};Object.assign(s,{v:11,vp:1500,vpEarned:3000,unlocked:[0,1,2,3,4,5,6],active:[0],cleared:[...Array(8).keys()],stars:[1,1,1,1,1,1,1,1],ack:['items','ults','equip'],finaleCleared:false},o);localStorage.setItem('slidingcups.save',JSON.stringify(s))}"
+    await pg.evaluate(setsave, {}); await pg.reload(); await pg.wait_for_timeout(400); await enter(pg)
+    await pg.click('[data-act="kinds"]'); await pg.wait_for_timeout(500)
+    row = "()=>{const r=[...document.querySelectorAll('#ov .row.pic')][8];return [r.disabled, !!r.querySelector('img.pt.sil'), r.innerText.includes('???'), r.innerText.includes('Septyx'), r.innerText.includes('Appears after the final boss falls.'), !!document.querySelector('[data-act=\"buy:8\"]')]}"
+    check('before the finale: 9th row is a Septyx silhouette "???" with "Appears after the final boss falls.", not for sale', await pg.evaluate(row) == [True, True, True, False, True, False], await pg.evaluate(row))
+    check('before the finale with all 7 bought: no creature is offered for VP', not await pg.evaluate("()=>!!document.querySelector('#ov [data-act^=\"buy:\"]')"))
+    await pg.screenshot(path='/tmp/v/septyx_kinds_before.png')
+    await pg.evaluate(setsave, {'finaleCleared': True, 'unlocked': [0, 1, 2, 3, 4, 5, 6, 7]}); await pg.reload(); await pg.wait_for_timeout(400); await enter(pg)
+    await pg.click('[data-act="kinds"]'); await pg.wait_for_timeout(500); txt = await pg.inner_text('#ov')
+    check('after the finale: Septyx is named with colour art and "Tame: 1200 VP"', 'Septyx' in txt and 'Tame: 1200 VP' in txt and await pg.evaluate("()=>{const b=document.querySelector('[data-act=\"buy:8\"]');return !!b&&!b.disabled&&!b.querySelector('img.sil')&&b.querySelector('img.pt').naturalWidth>0}"), txt[-300:])
+    fits = "()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#ov .row.pic, #ov .pk')].every(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth})"
+    check('390 px: Capture Beasts fits (no sideways scroll)', await pg.evaluate(fits))
+    await pg.screenshot(path='/tmp/v/septyx_kinds_after_390.png', full_page=True)
+    await pg.click('[data-act="buy:8"]'); s = await save(pg)
+    check('buying Septyx: 1200 VP spent, tamed, pawn seen', s['vp'] == 300 and 8 in s['unlocked'] and s['seen'][8] == 0, s)
+    check('Capture Beasts row now says Tamed', 'Septyx' in await pg.inner_text('#ov') and await pg.evaluate("()=>[...document.querySelectorAll('#ov .row.pic')][8].classList.contains('tamed')"))
+    await pg.click('[data-act="menu"]'); await pg.click('[data-act="prep:classic"]'); await pg.wait_for_timeout(400)
+    check('prep: 9 creature cards, Septyx with Seven-Tail Chain', await pg.evaluate("()=>document.querySelectorAll('#ov [data-act^=\"kind:\"]').length") == 9 and 'Seven-Tail Chain' in await pg.inner_text('#ov'))
+    for k in (5, 6, 7, 0, 8): await pg.click('[data-act="kind:%d"]' % k)
+    check('prep: team of the last four (Griffin, Scorpion Man, Chimera, Septyx)', (await save(pg))['active'] == [5, 6, 7, 8])
+    check('390 px: prep screen with 9 creatures fits', await pg.evaluate(fits)); await pg.screenshot(path='/tmp/v/septyx_prep_390.png', full_page=True)
+    await pg.set_viewport_size({'width': 820, 'height': 1100}); await pg.wait_for_timeout(200)
+    check('820 px: prep screen with 9 creatures fits', await pg.evaluate(fits)); await pg.screenshot(path='/tmp/v/septyx_prep_820.png', full_page=True)
+    await pg.click('#ov [data-act="start"]'); await pg.wait_for_timeout(400)
+    tray = await pg.evaluate("()=>{const r=[...document.querySelectorAll('#items .ulw')].map(e=>e.getBoundingClientRect());return [r.length, r.every(b=>b.left>=0&&b.right<=innerWidth), new Set(r.map(b=>Math.round(b.top))).size]}")
+    check('820 px tray: 4 portraits incl. Septyx in one row', tray == [4, True, 1] and await pg.evaluate("()=>!!document.querySelector('#items [data-ult=\"8\"]')"), tray)
+    await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
+    tray = await pg.evaluate("()=>{const r=[...document.querySelectorAll('#items .ulw, #items .ulw small')].map(e=>e.getBoundingClientRect());return [r.every(b=>b.left>=0&&b.right<=innerWidth), document.documentElement.scrollWidth<=innerWidth]}")
+    check('390 px tray: the four portraits fit', tray == [True, True], tray); await pg.screenshot(path='/tmp/v/septyx_tray_390.png')
+    check('Septyx sprites load in a run', await pg.evaluate("()=>{const e=__sprites.imgs['septyx_t1'];return !!e&&e.ok}") or await pg.evaluate("()=>__game.next.kind!==8&&!__game.world.cups.some(c=>c.kind===8)"))
+    await pg.set_viewport_size({'width': 820, 'height': 1100}); await ult_run(pg, [0, 8])
+    col = [[i % 2, i % 2, 440, 120 + i * 90] for i in range(7)] + [[1, 2, 40, 110]]
+    await pg.evaluate("()=>{window.__chainMax=0;const f=()=>{__chainMax=Math.max(__chainMax,__fx.chains.length);requestAnimationFrame(f)};f()}")   # watch the hop FX
+    armed, after = await cast(pg, 8, col, wait=500)
+    await pg.wait_for_function('()=>__chainMax>0', timeout=8000); await pg.screenshot(path='/tmp/v/ult_chain.png')   # headless frames are slow (dt capped): wait for the hops
+    await pg.wait_for_function('()=>!SC.Ults.busy(__game)&&__game.phase==="ready"', timeout=15000); chains = await pg.evaluate('()=>__chainMax')
+    after = await pg.evaluate('()=>__game.world.cups.filter(c=>c.tag).map(c=>[c.kind,c.tier])')
+    shot = await pg.evaluate('()=>__game.world.cups.filter(c=>!c.held&&!c.tag).map(c=>c.kind)')
+    hit = [a for a in after[:7] if a[0] == 8]
+    check('Seven-Tail Chain: cast via the portrait; on rest the cup becomes a Septyx and a blue flame hops down the column (each keeps its tier); the far piece stays', armed == 8 and shot == [8] and len(hit) >= 2 and all(a[1] == col[i][1] for i, a in enumerate(after[:7])) and after[7] == [1, 2] and chains > 0, [armed, shot, after, chains])
+    check('next cup comes after the chain', await pg.evaluate('()=>__game.phase') == 'ready')
+    await pg.click('#bPause'); await pg.click('[data-act="menu"]'); await pg.click('[data-act="kinds"]'); await pg.click('[data-act="codex"]'); await pg.wait_for_timeout(400)
+    check('codex: Septyx row named, its pawn discovered', await pg.evaluate("()=>{const r=[...document.querySelectorAll('.codex .ck')][8];return r.innerText.includes('Septyx')&&r.querySelectorAll('img:not(.sil)').length>=1}"))
+    await pg.goto(URL); await pg.wait_for_timeout(500)
+    check('title: the kings row hides the Chimera and Septyx', await pg.evaluate("()=>{const s=[...document.querySelectorAll('.kings img')].map(i=>i.getAttribute('src'));return s.length===7&&!s.some(x=>x.includes('septyx')||x.includes('chimera'))}"))
+    check('no red error bar', await pg.evaluate("()=>getComputedStyle(document.getElementById('err')).display") == 'none', await pg.inner_text('#err'))
     await c.close()
 
 async def t_title(b):
@@ -577,7 +627,7 @@ async def t_tuning(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        tests = (t_title, t_menu_flow, t_play_sound, t_progress, t_levels, t_chapter3, t_chapter4, t_finale, t_items, t_ults, t_prep, t_unlock_hints, t_backup, t_codex, t_tuning, t_language, t_pwa, t_iphone)
+        tests = (t_title, t_menu_flow, t_play_sound, t_progress, t_levels, t_chapter3, t_chapter4, t_finale, t_items, t_ults, t_septyx, t_prep, t_unlock_hints, t_backup, t_codex, t_tuning, t_language, t_pwa, t_iphone)
         for t in [t for t in tests if not sys.argv[1:] or t.__name__ in sys.argv[1:]]:   # optional: run only the named tests
             try: await t(b)
             except Exception as e: check(t.__name__ + ' raised an exception', False, repr(e)[:900])

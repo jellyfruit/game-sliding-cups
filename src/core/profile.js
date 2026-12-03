@@ -7,8 +7,10 @@
 
 /* ───────── PROFILE (player progress: best scores, VP, unlocks, levels, settings; pure data and rules, tested in Node)───────── */
 const Profile = (() => {
-  const VERSION = 10, NK = CONFIG.kinds.length, NL = CONFIG.levels.length;
-  const NB = CONFIG.kinds.filter(k => !k.finale).length, CHIMERA = CONFIG.kinds.findIndex(k => k.finale);   // creatures 0..NB-1 are bought with VP in order; the finale creature only by clearing the finale
+  const VERSION = 11, NK = CONFIG.kinds.length, NL = CONFIG.levels.length;
+  const NB = CONFIG.kinds.filter(k => !k.finale && !k.postgame).length, CHIMERA = CONFIG.kinds.findIndex(k => k.finale);   // creatures 0..NB-1 are bought with VP in order; the finale creature only by clearing the finale
+  const POST = CONFIG.kinds.map((k, i) => (k.postgame ? i : -1)).filter(i => i >= 0);   // v11: post-game creatures (Septyx): shown after the finale, bought with VP in any order
+  const isPost = (i) => POST.includes(i);
   const fresh = (best) => ({ v: VERSION, best: { classic: best || 0, classicItems: 0 }, vp: 0, unlocked: [0, 1], active: [0], cleared: [], stars: Array(NL).fill(0), equip: {}, worn: [], vpEarned: 0, ack: [], story: [], finaleCleared: false, lang: 'en', sound: true, seen: [0, 0, ...Array(NK - 2).fill(-1)] });   // seen[k] = highest tier reached (-1 = none), for the codex
   const nat = (x) => (Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
   const uniq = (arr, ok) => [...new Set((Array.isArray(arr) ? arr : []).filter(i => Number.isInteger(i) && i >= 0 && ok(i)))].sort((a, b) => a - b);
@@ -22,7 +24,8 @@ const Profile = (() => {
     if (!(raw.v >= 7) && LEGACY_CARRY[raw.carry]) p.vp += LEGACY_CARRY[raw.carry];
     const n = Math.max(2, Math.min(NB, uniq(raw.unlocked, i => i < NB).length));   // VP unlocks are sequential: always [0..n-1], at least 2
     p.finaleCleared = raw.v >= 9 && raw.finaleCleared === true;                      // v9: the finale creature joins only after the finale
-    p.unlocked = Array.from({ length: n }, (_, i) => i).concat(p.finaleCleared && CHIMERA >= 0 ? [CHIMERA] : []);
+    const post = raw.v >= 11 && p.finaleCleared ? uniq(raw.unlocked, isPost) : [];   // v11: a bought post-game creature (needs the finale)
+    p.unlocked = Array.from({ length: n }, (_, i) => i).concat(p.finaleCleared && CHIMERA >= 0 ? [CHIMERA] : [], post).sort((a, b) => a - b);
     const act = uniq(raw.active, i => p.unlocked.includes(i)).slice(0, CONFIG.team.max); p.active = act.length ? act : [0];   // v10: at most team.max, first ones in codex order
     if (!(raw.v >= 6)) {                                        // v≤5 had 3 levels: old 1 → new 1; old 2 or 3 → the whole tutorial chapter
       const old = Array.isArray(raw.cleared) ? raw.cleared : [];
@@ -42,14 +45,16 @@ const Profile = (() => {
     p.ack = [...new Set(Array.isArray(raw.ack) ? raw.ack : [])].filter(f => ['items', 'ults', 'equip'].includes(f));
     const ids = storyIds(); p.story = [...new Set(Array.isArray(raw.story) ? raw.story : [])].filter(id => ids.includes(id));   // v8: story cards already read
     const seen = Array.isArray(raw.seen) ? raw.seen : [];       // v5; older saves start with every unlocked creature's pawn
-    p.seen = Array.from({ length: NK }, (_, i) => { const v = Number.isInteger(seen[i]) ? Math.min(Math.max(seen[i], -1), CONFIG.tiers.length - 1) : -1; return p.unlocked.includes(i) ? Math.max(v, 0) : i === CHIMERA ? -1 : v; });   // a locked finale creature cannot have been seen
+    p.seen = Array.from({ length: NK }, (_, i) => { const v = Number.isInteger(seen[i]) ? Math.min(Math.max(seen[i], -1), CONFIG.tiers.length - 1) : -1; return p.unlocked.includes(i) ? Math.max(v, 0) : i === CHIMERA || isPost(i) ? -1 : v; });   // a locked finale or post-game creature cannot have been seen
     return p;
   }
   const bought = (p) => p.unlocked.filter(i => i < NB).length;
-  const nextLockedKind = (p) => (bought(p) < NB ? bought(p) : -1);   // never the finale creature
-  function buy(p, i) {                                    // unlock the next creature; returns success
+  const nextLockedKind = (p) => (bought(p) < NB ? bought(p) : -1);   // never the finale or a post-game creature
+  const postOpen = (p, i) => isPost(i) && p.finaleCleared;   // a post-game creature shows in Capture Beasts (and can be bought) once the finale is cleared
+  function buy(p, i) {                                    // unlock the next creature (or, after the finale, a post-game one in any order); returns success
     const cost = CONFIG.vp.unlockCost[i];
-    if (i !== bought(p) || i >= NB || !(cost >= 0) || p.vp < cost) return false;
+    if (isPost(i) ? !postOpen(p, i) || p.unlocked.includes(i) : i !== bought(p) || i >= NB) return false;
+    if (!(cost >= 0) || p.vp < cost) return false;
     p.vp -= cost; p.unlocked.push(i); p.unlocked.sort((a, b) => a - b); p.seen[i] = Math.max(p.seen[i], 0); return true;
   }
   // clearing the finale: the finale creature joins (not reachable in play until the finale exists); returns true the first time
@@ -121,7 +126,7 @@ const Profile = (() => {
   const finishRun = (p, g) => ({ newBest: recordBest(p, g), vp: bankRun(p, g) });
   const setLang = (p, lang) => { p.lang = lang === 'zh' ? 'zh' : 'en'; };
   const toggleSound = (p) => { p.sound = p.sound === false; };
-  function see(p, kind, tier) { if (!(kind >= 0 && kind < NK) || tier <= p.seen[kind] || (kind === CHIMERA && !p.finaleCleared)) return false; p.seen[kind] = tier; return true; }   // returns true for a new codex entry
+  function see(p, kind, tier) { if (!(kind >= 0 && kind < NK) || tier <= p.seen[kind] || ((kind === CHIMERA || isPost(kind)) && !p.unlocked.includes(kind))) return false; p.seen[kind] = tier; return true; }   // returns true for a new codex entry
   const discovered = (p) => p.seen.reduce((n, v) => n + v + 1, 0);
 
   /* ── Backup codes: "SC1.<base64url JSON>.<checksum>" — copy anywhere, paste back to restore ── */
@@ -142,8 +147,8 @@ const Profile = (() => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'format' };
     return { ok: true, profile: migrate(raw) };
   }
-  return { VERSION, NB, CHIMERA, fresh, migrate, nextLockedKind, buy, unlockChimera, toggleKind, levelOpen, storyIds, storyBefore, storyAfter, readStory, clearLevel, bestKey, recordBest, eqNextCost, buyEquip, toggleWear, wornLevels, features, newFeatures, ackFeature, bankRun, finishRun, setLang, toggleSound, see, discovered, exportCode, importCode };
+  return { VERSION, NB, CHIMERA, POST, isPost, postOpen, fresh, migrate, nextLockedKind, buy, unlockChimera, toggleKind, levelOpen, storyIds, storyBefore, storyAfter, readStory, clearLevel, bestKey, recordBest, eqNextCost, buyEquip, toggleWear, wornLevels, features, newFeatures, ackFeature, bankRun, finishRun, setLang, toggleSound, see, discovered, exportCode, importCode };
 })();
 
 /* ───────── SC: the core's public surface (tests/_load.js returns it in Node; window.SC in the browser) ───────── */
-const SC = { CONFIG, makeRng, Physics, Modes, Game, Flow, Profile };
+const SC = { CONFIG, makeRng, Physics, Modes, Ults, Game, Flow, Profile };

@@ -20,7 +20,7 @@ const Game = (() => {
       held: null, next: null, drag: null, assist: false, banked: false, runs: 0,
       features: { items: true, ults: true }, eq: {},   // set by the app from the save: unlocked features, worn equipment {id: level}
     };
-    setKinds(g, opts.kinds || Array.from({ length: Math.max(1, Math.min(CONFIG.kinds.filter(k => !k.finale).length, opts.nKinds || 1)) }, (_, i) => i));
+    setKinds(g, opts.kinds || Array.from({ length: Math.max(1, Math.min(CONFIG.kinds.filter(k => !k.finale && !k.postgame).length, opts.nKinds || 1)) }, (_, i) => i));
     restart(g);
     return g;
   }
@@ -317,7 +317,7 @@ const Game = (() => {
       w.cups = s.cups.map(c => ({ ...c })); w.events.length = 0; w.acc = 0; w.nextId = Math.max(w.nextId, s.nextId);
       g.score = s.score; g.kings = s.kings; g.kingKinds = s.kingKinds.slice(); g.shotMerges = 0; g.next = { ...s.next };
       g.rng.set(s.rng); g.itemRng.set(s.irng); g.energy = s.energy;
-      w.pillars = s.pillars.map(p => ({ ...p })); g.pillarRng.set(s.prng); g.stingRng.set(s.srng); g.pillarWait = s.pwait; g.lineY = s.lineY; g.roarShot = s.roarShot; g.shots = s.shots; g.prog = s.prog; g.ult = s.ult.slice(); g.armed = s.armed; g.pools = s.pools.map(q => ({ ...q })); g.proj = null; g.gather = null;
+      w.pillars = s.pillars.map(p => ({ ...p })); g.pillarRng.set(s.prng); g.stingRng.set(s.srng); g.pillarWait = s.pwait; g.lineY = s.lineY; g.roarShot = s.roarShot; g.shots = s.shots; g.prog = s.prog; g.ult = s.ult.slice(); g.armed = s.armed; g.pools = s.pools.map(q => ({ ...q })); g.proj = null; g.gather = null; g.chain = null;
       if (g.mode.items !== 'free') { g.items = s.items.slice(); const i = g.items.indexOf('undo'); if (i >= 0) g.items.splice(i, 1); }
       const k = w.cups.find(c => c.id === s.heldId);
       k.x = Wd.SPAWN.x; k.y = Wd.SPAWN.y; k.vx = k.vy = 0; k.held = true; k.pop = 0;
@@ -451,7 +451,7 @@ const Game = (() => {
     }
 
     if (g.phase === 'flying') {                   // once everything stops, spawn the next cup
-      if (!Physics.isMoving(w)) {
+      if (!Physics.isMoving(w) && !Ults.busy(g)) {   // (a Seven-Tail Chain still hopping counts as moving)
         g.settleT += dt;
         const lim = levelOf(g) && levelOf(g).shotLimit;
         if (g.settleT > R.SETTLE_T && lim && g.shots >= lim) { g.phase = 'over'; g.endReason = 'shots'; out.push({ type: 'gameover', score: g.score, reason: 'shots' }); return out; }

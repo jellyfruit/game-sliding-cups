@@ -64,7 +64,7 @@ function render() {
   const hideIds = new Set(Fx.gathers.map(g => g.newId));
   if (Fx.cameo && !Fx.cameo.landed) hideIds.add(Fx.cameo.id);              // griffin cameo: the cup appears when it lands
   for (const c of list) if (c.hp != null) (c.guard ? drawGuard(c) : c.head ? drawHead(c) : c.chimera ? drawChimera(c) : drawPillar(c)); else if (!hideIds.has(c.id)) drawCup(c);
-  drawStings(); drawCameo();
+  drawStings(); drawChains(); drawCameo();
   drawClusterLinks(); drawGathers();
   drawAssist(); drawDemo();                                               // aim on top of the cups so the sprites never hide it
   for (const r of Fx.rings) {                                    // impact rings

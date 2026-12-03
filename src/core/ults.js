@@ -18,7 +18,7 @@ const Ults = (() => {
   const kindsIn = (g) => (g.features.ults && g.mode.ults && g.mode.ults !== 'none' ? g.kinds.filter(ultOf) : []);   // portraits shown in the tray
   const fullOf = (k) => U.full * ((U.fullK && U.fullK[k]) || 1);   // charge a creature's gauge needs (Chimera: longer, a true super ultimate)
   const ready = (g, k) => kindsIn(g).includes(k) && g.ult[k] >= fullOf(k);
-  function reset(g) { g.ult = CONFIG.kinds.map((K, k) => (g.mode.ults === 'free' ? fullOf(k) : 0)); g.armed = null; g.proj = null; g.pools = []; g.gather = null; }
+  function reset(g) { g.ult = CONFIG.kinds.map((K, k) => (g.mode.ults === 'free' ? fullOf(k) : 0)); g.armed = null; g.proj = null; g.pools = []; g.gather = null; g.chain = null; }
   // tap a portrait: arm (enchant the held cup) or disarm; returns events or null
   function arm(g, k) {
     if (g.phase !== 'ready' || !g.held || g.drag) return null;
@@ -31,7 +31,7 @@ const Ults = (() => {
     const before = g.ult[kind]; g.ult[kind] = Math.min(fullOf(kind), before + amount * (H.eqVal(g, 'grail') || 1));
     if (before < fullOf(kind) && g.ult[kind] >= fullOf(kind)) out.push({ type: 'ultready', kind });
   }
-  // the enchanted cup leaves the hand: the gauge is spent. Most fire on the cup's first piece/pillar hit, merge or stop;
+  // the enchanted cup leaves the hand: the gauge is spent. Most fire on the cup's first piece/pillar hit, merge or stop (Seven-Tail Chain: only when it rests);
   // AT_LAUNCH ones fire as it leaves the hand (next frame, before physics)
   const AT_LAUNCH = { rebirth: 1, flyover: 1, gaze: 1, pierce: 1, three: 1 };
   function launch(g, h) {
@@ -54,6 +54,7 @@ const Ults = (() => {
   function checkProjectile(g, out) {
     const P = g.proj; if (!P) return 0;
     const w = g.world, c = w.cups.find(q => q.id === P.id);
+    if (ultOf(P.kind) === 'chain') return restCheck(g, P, c, out);
     let at = null, made = null;
     for (const ev of w.events) {
       if ((ev.type === 'merge' || ev.type === 'checkmate') && ev.ids.includes(P.id)) { at = { x: ev.x, y: ev.y }; made = ev.id; break; }
@@ -64,6 +65,13 @@ const Ults = (() => {
     if (!at) return 0;
     g.proj = null;
     return cast(g, P.kind, at, made ? null : c, made, out);    // a merge already used up the enchanted cup; its result is spared from the push
+  }
+  // Seven-Tail Chain waits until the enchanted cup comes to rest; a merge passes the enchantment to the piece it made
+  function restCheck(g, P, c, out) {
+    for (const ev of g.world.events) if ((ev.type === 'merge' || ev.type === 'checkmate') && ev.ids.includes(P.id) && ev.id) { P.id = ev.id; return 0; }
+    if (!c) { g.proj = null; return 0; }                       // gone (checkmate, shatter) without firing
+    if (c.vx || c.vy || c.air) return 0;
+    g.proj = null; return cast(g, P.kind, { x: c.x, y: c.y }, c, null, out);
   }
   function cast(g, kind, at, cup, keepId, out) {
     const w = g.world, name = ultOf(kind);
@@ -76,6 +84,7 @@ const Ults = (() => {
     else if (name === 'gaze') stoneGaze(g, kind, cup, out);
     else if (name === 'pierce') pierce(g, kind, cup, out);
     else if (name === 'three') threeHeads(g, kind, cup, out);
+    else if (name === 'chain') sevenTails(g, kind, cup, at, out);
     w.cups = w.cups.filter(c => !c.dead);
     if (g.phase === 'ready' && !g.held) g.phase = 'flying';
     g.settleT = 0; return 0;
@@ -213,6 +222,29 @@ const Ults = (() => {
     }
   }
 
+  // 🔥 Seven-Tail Chain: the rested cup becomes a septyx; a blue flame tail hops (one hop per hopT s, chainTick) to the nearest
+  // not-yet-hit piece within `reach` of the last one, up to `hops` pieces; each becomes a septyx of its own tier
+  function sevenTails(g, kind, cup, at, out) {
+    if (cup) transform(cup, kind, out);
+    g.chain = { kind, x: at.x, y: at.y, from: cup ? cup.id : null, hit: cup ? [cup.id] : [], left: U.chain.hops, t: U.chain.hopT };
+  }
+  function chainTarget(g, C) {                                 // nearest live piece not hit yet, centre distance ≤ reach (stone-gazed pieces are skipped)
+    const src = g.world.cups.find(c => c.id === C.from && !c.dead), x = src ? src.x : C.x, y = src ? src.y : C.y;
+    let best = null, bd = U.chain.reach;
+    for (const c of g.world.cups) { if (!live(c) || c.air || c.gaze || C.hit.includes(c.id)) continue; const d = Math.hypot(c.x - x, c.y - y); if (d <= bd) { bd = d; best = c; } }
+    return { x, y, c: best };
+  }
+  function chainTick(g, dt, out) {
+    const C = g.chain; C.t -= dt; if (C.t > 0) return;
+    const T = chainTarget(g, C);
+    if (!T.c || C.left <= 0) { g.chain = null; return; }
+    const c = T.c; C.hit.push(c.id); C.left--; C.from = c.id; C.x = c.x; C.y = c.y; C.t = U.chain.hopT;
+    out.push({ type: 'chainhop', kind: C.kind, x0: T.x, y0: T.y, x: c.x, y: c.y, id: c.id, n: U.chain.hops - C.left });
+    transform(c, C.kind, out); c.pop = 1;
+    if (C.left <= 0) g.chain = null;
+  }
+  const busy = (g) => !!g.chain;                               // a chain still hopping: the next cup waits
+
   /* ── Carried pieces (Physics skips `air` cups): flights along an arc, stings in a straight line ── */
   function fly(c, tx, ty, T, arc, kind, roars) { c.air = { x0: c.x, y0: c.y, tx, ty, t: 0, T, arc, kind, roars }; c.vx = c.vy = 0; c.z = 0; }
   function flights(g, dt, out) {
@@ -245,6 +277,7 @@ const Ults = (() => {
     const P = g.proj;
     if (P && P.now) { g.proj = null; const c = g.world.cups.find(q => q.id === P.id); if (c) cast(g, P.kind, { x: c.x, y: c.y }, c, null, out); }
     if (g.gather) applyGather(g, dt);
+    if (g.chain) chainTick(g, dt, out);
     flights(g, dt, out);
   }
   // what the aim shows while an AT_LAUNCH ultimate is armed (app draws it): { land } Fly Over, { cone } Stone Gaze, { line: end } Piercing Sting, { fan: [unit dirs] } Three Heads
@@ -270,5 +303,5 @@ const Ults = (() => {
     g.pools = g.pools.filter(q => q.shots > 0);
   }
 
-  return { bind, ultOf, kindsIn, fullOf, ready, reset, arm, charge, launch, transform, cast, pre, post, between, preview };
+  return { bind, ultOf, kindsIn, fullOf, ready, reset, arm, charge, launch, transform, cast, pre, post, between, preview, busy };
 })();

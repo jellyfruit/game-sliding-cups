@@ -9,14 +9,14 @@
 const JUICE = { shake: 0.45, hitstop: 0.35, sparks: 0.35, squash: 0.5, rings: 0.6 };   // juice strength multipliers; 0 disables an effect
 const FACE = { hold: 1.2, minHit: 150, minWall: 300 };   // surprised face kept `hold` s after a bump (cup–cup ≥ minHit, wall ≥ minWall px/s), not only while moving fast (David)
 const Fx = {
-  particles: [], popups: [], sparks: [], rings: [], flames: [], gathers: [], stings: [], pillarFlash: new Map(), slow: 0, cutin: null,
+  particles: [], popups: [], sparks: [], rings: [], flames: [], gathers: [], stings: [], chains: [], pillarFlash: new Map(), slow: 0, cutin: null,
   cameo: null,                            // chapter 3 intro: the griffin flies over and drops the first layout cup { t, max, drop, land, id, kind, tier, x, y, landed }
   squash: new Map(),                      // cup id → hit squash amount (0..1, decays)
   face: new Map(),                        // cup id → seconds left of the surprised face after a bump
   shake: 0,                               // screen shake amplitude (px)
   hitstop: 0,                             // seconds left of hit-stop (physics pause on heavy hits)
   reset() {                               // clear all effects on a new run / restart
-    this.particles = []; this.popups = []; this.sparks = []; this.gathers = []; this.rings = []; this.flames = []; this.stings = []; this.squash.clear(); this.face.clear(); this.pillarFlash.clear(); this.slow = 0; this.cutin = null; this.cameo = null;
+    this.particles = []; this.popups = []; this.sparks = []; this.gathers = []; this.rings = []; this.flames = []; this.stings = []; this.chains = []; this.squash.clear(); this.face.clear(); this.pillarFlash.clear(); this.slow = 0; this.cutin = null; this.cameo = null;
     this.shake = 0; this.hitstop = 0;
   },
   kick(px) { this.shake = Math.max(this.shake, px * JUICE.shake); },
@@ -57,6 +57,8 @@ const Fx = {
     for (const g of this.gathers) g.t += dt;
     for (const q of this.stings) q.t += dt;
     this.stings = this.stings.filter(q => q.t < q.max);
+    for (const q of this.chains) q.t += dt;
+    this.chains = this.chains.filter(q => q.t < q.max);
     const C = this.cameo;
     if (C) {
       C.t += dt;
@@ -143,6 +145,11 @@ const FX_ON = {                                                // visual effects
     Fx.rings.push({ x: p.sx, y: p.sy - 6, life: 0.3, max: 0.3, r1: 40, str: 0.7 });
   },
   petrify(ev) { const p = project(ev.x, ev.y); Fx.burst(p.sx, p.sy - 20, '#9aa2b0', 14); Fx.burst(p.sx, p.sy - 20, ULT_COL.gaze, 6); Fx.squash.set(ev.id, 1); Fx.rings.push({ x: p.sx, y: p.sy, life: 0.3, max: 0.3, r1: 45, str: 0.8 }); },
+  chainhop(ev) {                                              // Seven-Tail Chain: one hop of the blue flame tail (core spaces hops by CONFIG.ults.chain.hopT)
+    Fx.chains.push({ x0: ev.x0, y0: ev.y0, x: ev.x, y: ev.y, t: 0, max: 0.55 });
+    const p = project(ev.x, ev.y); Fx.burst(p.sx, p.sy - 24, ULT_COL.chain, 12); Fx.burst(p.sx, p.sy - 24, '#ffffff', 4); Fx.kick(2);
+    Fx.rings.push({ x: p.sx, y: p.sy - 6, life: 0.3, max: 0.3, r1: 46, str: 0.9 });
+  },
   split(ev) { const p = project(ev.x, ev.y); Fx.burst(p.sx, p.sy - 20, ULT_COL.three, 12); },
   mimic(ev) { const p = project(ev.x, ev.y); Fx.burst(p.sx, p.sy - 20, ULT_COL.three, 10); Fx.burst(p.sx, p.sy - 20, KINDS[ev.kind].rim, 10); Fx.squash.set(ev.id, 1); },
   ultland(ev) {                                               // a carried piece lands (Rebirth, Fly Over, Piercing Sting); the griffin's landing roars

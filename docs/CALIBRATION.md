@@ -101,6 +101,8 @@ Transforms set up merges, so each gauge filled ~10–12% faster; and every creat
 
 **Chimera gauge (`ults.fullK[7]`, 2026-11-25, David: stronger but a long charge).** `node tools/ultbot.js 60` with `ULTS='{"fullK":{"7":x}}'` (teams now include single creatures [7], [4], [5], [6]). Shots per ultimate, Chimera alone / last-four team: ×1 4.5 / 4.3 · ×1.5 6.9 / 5.1 · ×2 10.2 / 5.0 · **×2.5 13.4 / 5.6 (chosen; first ready ≈ shot 26 vs 15 for others; score still highest, 14185 vs ≈10000)** · ×3 16.3 / 5.9. Basilisk / griffin / scorpion man alone: 8.3 / 7.6 / 7.4.
 
+**Septyx — Seven-Tail Chain (2026-12-03, normal gauge, `chain` hops 7 / reach 200).** `node tools/ultbot.js 60` (teams now include [8], [0,1,2,8], [5,6,7,8]). Shots per ultimate: Septyx alone **7.5** (100.7 shots/game, score 11024, first ready shot 15) — same band as dragon 7.9, basilisk 8.3, griffin 7.6, scorpion man 7.4, so no `fullK`. Dragon, unicorn, hydra + Septyx: 6.2 (vs 6.6 with phoenix). Griffin, scorpion man, Chimera + Septyx: 5.5 (vs 5.6 for the old last four). Other rows unchanged.
+
 ## Classic trigger tuning (16.0.5)
 
 Random-aim bot, 40 Classic games: after gauge 40 → 24, shared charge 0.5 and item energy 1500 → 800, the first ultimate is ready at median shot 19 (was 38) and the first item at shot 37 (was 51). A real player scores more than the bot, so expect faster. (Script not kept.)

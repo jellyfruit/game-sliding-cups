@@ -66,6 +66,7 @@ const Sfx = (() => {
     },
     checkmate() { stone(90, 0.7, 5); stone(120, 0.5, 5, 0.04); [0, 4, 7, 12, 16].forEach((n, i) => tone(note(n), note(n), 0.3, 'triangle', 0.3, i * 0.09)); },
     spawn() { tone(500, 720, 0.06, 'sine', 0.1); },
+    zap(n) { tone(note(n * 2 - 2), note(n * 2 + 5), 0.12, 'triangle', 0.16); },   // Seven-Tail Chain hop n (1..7): each hop a little higher
     fade() { tone(420, 200, 0.12, 'sine', 0.08); },
     gameover() { [392, 330, 262].forEach((f, i) => tone(f, f * 0.97, 0.35, 'triangle', 0.25, i * 0.18)); },
     levelclear() { [-5, 0, 4, 7, 12].forEach((n, i) => tone(note(n), note(n), 0.32, 'triangle', 0.3, i * 0.1)); },
@@ -110,6 +111,7 @@ const Sfx = (() => {
       case 'ultimate': play('checkmate'); play('shockwave'); if (ev.ult === 'fireball' || ev.ult === 'rebirth') play('fire'); break;
       case 'ultready': case 'ultarm': play('itemget'); break;
       case 'convert': case 'split': play('spawn'); break;
+      case 'chainhop': play('zap', ev.n); break;
       case 'petrify': play('wall', 1400); break;
       case 'mimic': play('itemget'); break;
       case 'ultland': play('wall', 700); if (ev.roar) play('shockwave'); break;

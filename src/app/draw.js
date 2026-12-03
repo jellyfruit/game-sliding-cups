@@ -42,7 +42,7 @@ function drawPillar(pl) {
   const bw = R * 1.6, bx = p.sx - bw / 2, by = top - ry - 9;                          // hp bar
   ctx.fillStyle = 'rgba(20,12,28,.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = k > 0.5 ? '#5b9cff' : k > 0.25 ? '#ffb347' : '#ff5c5c'; ctx.fillRect(bx, by, bw * k, 3);
 }
-const ULT_COL = { fireball: '#ff7a2a', holy: '#fff0a0', venom: '#7be05a', rebirth: '#ffb13d', flyover: '#f0d9b0', gaze: '#7fe0dc', pierce: '#ffd27a', three: '#f08aa8' };
+const ULT_COL = { fireball: '#ff7a2a', holy: '#fff0a0', venom: '#7be05a', rebirth: '#ffb13d', flyover: '#f0d9b0', gaze: '#7fe0dc', pierce: '#ffd27a', three: '#f08aa8', chain: '#7fd3ff' };
 function drawPools() {                                          // hydra venom pools: green puddles with bubbles
   for (const q of game.pools || []) {
     const p = project(q.x, q.y), R = q.r * p.s, a = 0.22 + 0.08 * q.shots;
@@ -91,6 +91,17 @@ function drawStings() {                                           // stinger dar
     const x = ax + (bx - ax) * k, y = ay + (by - ay) * k - Math.sin(k * Math.PI) * 60, x0 = ax + (bx - ax) * Math.max(0, k - 0.15), y0 = ay + (by - ay) * Math.max(0, k - 0.15) - Math.sin(Math.max(0, k - 0.15) * Math.PI) * 60;
     ctx.strokeStyle = 'rgba(155,77,202,.85)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke();
     ctx.fillStyle = '#e8c6ff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawChains() {                                           // Seven-Tail Chain: a blue flame tail leaping from piece to piece (fades over max s)
+  for (const q of Fx.chains) {
+    const k = Math.min(1, q.t / 0.09), f = 1 - q.t / q.max, a = project(q.x0, q.y0), b = project(q.x, q.y), ax = a.sx, ay = a.sy - 26 * a.s, bx = ax + (b.sx - ax) * k, by = ay + (b.sy - 26 * b.s - ay) * k;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2 - 34 * a.s;
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = Math.max(0, f);
+    ctx.strokeStyle = 'rgba(80,170,255,.45)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx, my, bx, by); ctx.stroke();
+    ctx.strokeStyle = '#7fd3ff'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
   }
 }
 function drawGuard(gd) {                                          // twin guardian: a stone scorpion-man king on a plinth, with its own health bar

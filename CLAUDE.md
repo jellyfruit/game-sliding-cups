@@ -24,7 +24,7 @@ Single-player flick-and-merge web game for David's family (iPad first, PWA). Sam
 | File | Owns | Main entry points |
 |---|---|---|
 | `index.html` | Markup, CSS, inline error reporter (`APP_VERSION`, red bar), script tags (load order) | — |
-| `src/core/` | `config.js` `CONFIG` (all tunables) · `rng.js` `makeRng` · `physics.js` · `modes.js` · `ults.js` `Ults` (ultimates) · `game.js` (rules, ≈480 lines) · `flow.js` · `profile.js` (save v10) + `SC` | `Game.create/update/startLevel`, `Ults.cast`, `Physics.advance/predictPath`, `Flow.send`, `Profile.migrate` |
+| `src/core/` | `config.js` `CONFIG` (all tunables) · `rng.js` `makeRng` · `physics.js` · `modes.js` · `ults.js` `Ults` (ultimates) · `game.js` (rules, ≈480 lines) · `flow.js` · `profile.js` (save v11) + `SC` | `Game.create/update/startLevel`, `Ults.cast`, `Physics.advance/predictPath`, `Flow.send`, `Profile.migrate` |
 | `src/data/` | `levels.js` `CONFIG.levels` (field reference at top) · `kinds.js` `CONFIG.tiers`, `CONFIG.kinds` | — |
 | `src/app/` | `storage.js` `Storage`, save · `i18n.js` `STR` + `t()` · `sfx.js` · `stage.js` game, canvas, `layout`/`project` · `sprites.js` `Sprites`, `drawPiece` · `draw.js` world `draw*`, `PILLAR_ART` · `fx.js` `Fx`, `FX_ON`/`RUN_ON` · `tutor.js` · `renderer.js` `render` · `input.js` · `ui.js` HUD, `SCREENS` (incl. `prep`), `go`/`act` · `tune.js` `Tune` (tuning panel, `?tune=elden`) · `main.js` `frame()`, debug | `frame()`, `go(ev)`, `act(a)`, `showScreen()`, `drawPiece` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA, offline cache (name = version; precaches every `src/` file) | — |
@@ -53,7 +53,7 @@ Gemini art: raw busts live in the separate private repo **jellyfruit/sliding-cup
 - Deploy = push to `main` (GitHub Pages: https://jellyfruit.github.io/game-sliding-cups/).
 
 ## Current stage
-Feature-complete per David (2026-11-26, v19.3.5). Classic / Proving Grounds (pre-run prep screen: 1–4 creatures, up to 3 gear) / Story (chapters 1–4 + finale with ending; the Chimera joins after it). Every creature has a transforming ultimate (Chimera's Three Heads charges 2.5×). Items, Armory, progressive unlocks with 🔒 hints, VP, backup codes, rune pillars in Classic. First open follows the device language; 🌐 switch on the title. On-device tuning panel (`?tune=elden`, Safari tab). All 8 creatures and all item/gear icons have Gemini art.
+Feature-complete per David (2026-11-26, v19.3.5). Classic / Proving Grounds (pre-run prep screen: 1–4 creatures, up to 3 gear) / Story (chapters 1–4 + finale with ending; the Chimera joins after it; Septyx, 9th creature, can be tamed for 1200 VP after the finale). Every creature has a transforming ultimate (Chimera's Three Heads charges 2.5×). Items, Armory, progressive unlocks with 🔒 hints, VP, backup codes, rune pillars in Classic. First open follows the device language; 🌐 switch on the title. On-device tuning panel (`?tune=elden`, Safari tab). All 9 creatures and all item/gear icons have Gemini art.
 
 ## Next steps (2026-11-26)
 - Only David's playtest feedback: tuning numbers (export JSON from the tuning panel → `CONFIG`, golden baseline on purpose), ultimate feel (radii, gaze shots, sting speed, charge), sand/current/roar/curse/boss health. No new features planned.
