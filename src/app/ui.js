@@ -124,7 +124,7 @@ const storyTitle = (id) => (id === 'ch' + CONFIG.story.chapters.slice(-1)[0] + '
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const SCREENS = {                                                  // one function per screen returning HTML; new screen = entry here + Flow transition
   title() {                                                    // cover art (art/cover/cover.jpg; until it exists: the seven kings) + Enter
-    const kings = KINDS.map((K, i) => (K.finale ? '' : thumb(i, TIERS.length - 1, ''))).join('');   // the finale creature stays a secret
+    const kings = KINDS.map((K, i) => (K.finale || K.postgame ? '' : thumb(i, TIERS.length - 1, ''))).join('');   // the finale and post-game creatures stay a secret
     return `<div class="titlescr"><div class="cover"><div class="kings">${kings}</div><img class="art" src="art/cover/cover.jpg" alt="" onerror="this.remove()"></div>
     <div class="logo"><h1>${t('title')}</h1><p>${t('subtitle')}</p></div>
     ${btn('enter', t('enter'), 'enter')}<button class="langbtn" data-act="lang">🌐 ${save.lang === 'zh' ? 'English' : '繁體中文'}</button></div>`;   // quick language switch (offers the other language, named in itself, like Settings)
@@ -163,11 +163,13 @@ const SCREENS = {                                                  // one functi
     const nextIdx = Profile.nextLockedKind(save);
     const rows = KINDS.map((K, i) => {
       const cost = CONFIG.vp.unlockCost[i], open = save.unlocked.includes(i);
-      const pic = open ? thumb(i, save.seen[i], 'pt') : thumb(i, TIERS.length - 1, 'pt sil');   // portrait: the highest form reached; locked = king silhouette
+      const shown = K.postgame && Profile.postOpen(save, i);   // post-game creature revealed by the finale: colour art + name before it is tamed
+      const pic = open ? thumb(i, save.seen[i], 'pt') : thumb(i, TIERS.length - 1, 'pt' + (shown ? '' : ' sil'));   // portrait: the highest form reached; locked = king silhouette
       const name = `${pic}<div><span>${dot(i)}${kindName(i)}</span>`;
       const ult = `<small>${ultLine(i)}</small>`, short = save.vp < cost ? t('kinds.short', { n: cost - save.vp }) : '';
       if (open) return `<div class="row pic tamed">${name}<small>${t('kinds.tamed')}</small>${ult}</div></div>`;   // list only: the team is chosen on the prep screen
-      if (K.finale) return `<button class="row pic" disabled>${pic}<div><span>${dot(i)}???</span><small>${t('kinds.finale')}</small></div></button>`;   // never for sale: no name until unlocked
+      if (K.finale || (K.postgame && !shown)) return `<button class="row pic" disabled>${pic}<div><span>${dot(i)}???</span><small>${t(K.finale ? 'kinds.finale' : 'kinds.postgame')}</small></div></button>`;   // never for sale / not yet revealed: no name
+      if (shown) return `<button data-act="buy:${i}" class="row pic post" ${save.vp < cost ? 'disabled' : ''}>${name}<small>${t('kinds.buy', { n: cost })}${short}</small>${ult}</div></button>`;   // after the finale: any order
       if (i === nextIdx) return `<button data-act="buy:${i}" class="row pic" ${save.vp < cost ? 'disabled' : ''}>${name}<small>${t('kinds.buy', { n: cost })}${short}</small>${ult}</div></button>`;
       return `<button class="row pic" disabled>${name}<small>${t('kinds.locked', { n: cost })}${short}</small>${ult}</div></button>`;
     }).join('');
@@ -180,7 +182,8 @@ const SCREENS = {                                                  // one functi
       const open = save.unlocked.includes(i);
       const tiers = TIERS.map((T, k) => { const h = Math.round(H * (0.5 + 0.5 * (T.r - r0) / (r1 - r0))); const seen = k <= save.seen[i];
         return `<span>${thumb(i, k, seen ? '' : 'sil', h)}${seen ? T.glyph : '?'}</span>`; }).join('');
-      return `<div class="ck"><b>${dot(i)}${open ? kindName(i) : '???'}</b>${open ? '' : ' <small>' + t(K.finale ? 'kinds.finale' : 'codex.locked') + '</small>'}<div class="tiers">${tiers}</div></div>`;
+      const hint = K.finale ? 'kinds.finale' : K.postgame && !save.finaleCleared ? 'kinds.postgame' : 'codex.locked';
+      return `<div class="ck"><b>${dot(i)}${open || (K.postgame && save.finaleCleared) ? kindName(i) : '???'}</b>${open ? '' : ' <small>' + t(hint) + '</small>'}<div class="tiers">${tiers}</div></div>`;
     }).join('');
     return `<div class="card"><h2>${t('codex.title')}</h2><p class="best">${t('codex.sub', { n: Profile.discovered(save), m })}</p><div class="codex">${rows}</div>${btn('kinds', t('back'), 'main')}</div>`;
   },

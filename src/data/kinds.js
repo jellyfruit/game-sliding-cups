@@ -23,8 +23,10 @@ CONFIG.kinds = [
   { id: 'basilisk',    body: '#3cc7c2', dark: '#1d8f8b', rim: '#bff0ee' },
   { id: 'griffin',     body: '#c58a5a', dark: '#8a5832', rim: '#ecd0b6' },
   { id: 'aqrabuamelu', body: '#e8b86a', dark: '#b27d2c', rim: '#f8e3bd' },
-  // finale: never bought with VP; joins only via Profile.unlockChimera (clearing the finale). Always last.
+  // finale: never bought with VP; joins only via Profile.unlockChimera (clearing the finale). Index 7 (levels and saves rely on it).
   // art: false on a kind = no sprites yet (procedural cup, no image requests). The chimera's Gemini art arrived in 19.0.0.
   { id: 'chimera',     body: '#a8657a', dark: '#6a3346', rim: '#e8c6d0', finale: true },
+  // postgame: appears in Capture Beasts only after the finale; then tamed for CONFIG.vp.unlockCost[i] VP, outside the sequential order (save v11)
+  { id: 'septyx',      body: '#c8662e', dark: '#7a3a18', rim: '#7fd3ff', postgame: true },
 ];
 const TOP = CONFIG.tiers.length - 1;

@@ -25,7 +25,7 @@ const CONFIG = {
   rules: { DANGER_T: 3, SETTLE_T: 0.25, FADE_T: 1.2, RETURN_RATE: 14, GRAB_MARGIN: 40, GRAB_OFFSET_MAX: 120 },
   scoring: { base: 10, checkmate: 2000 },
   // VP: 1 per perScore points; +kingBonus per king made; unlockCost[i] = VP to unlock creature i (in order)
-  vp: { perScore: 500, kingBonus: 10, starBonus: 10, unlockCost: [0, 0, 100, 200, 350, 550, 800, null] },   // null = never for sale (finale creature)   // starBonus: VP per newly earned level star
+  vp: { perScore: 500, kingBonus: 10, starBonus: 10, unlockCost: [0, 0, 100, 200, 350, 550, 800, null, 1200] },   // null = never for sale (finale creature); 8 = Septyx (post-game, any order once the finale is cleared)   // starBonus: VP per newly earned level star
   nextTierCum: [0.5, 0.8, 0.95],                 // cumulative spawn-tier odds: pawn 50%, knight 30%, bishop 15%, rook 5%
   // Difficulty ramp (modes with ramp: true). Every `every` points = +1 level, up to maxLevel.
   // At max level: spawn weights shift to `cumMax` and the lose timer shrinks to `dangerMin` seconds.
@@ -43,7 +43,7 @@ const CONFIG = {
   // Gauge per creature: each merge of that creature adds tier × perTier (× (cups − 1) for clusters); other creatures with an ultimate get `share` of that; a checkmate adds full/2 to its own creature.
   // Tap the creature's portrait when full → the held cup is enchanted → it fires on its first hit / merge / stop.
   ults: { full: 26, fullK: { 7: 2.5 }, perTier: 3, share: 0.35,   // fullK: per-creature gauge multiplier (David: the Chimera is stronger but charges longer)
-          kinds: { 0: 'fireball', 1: 'holy', 2: 'venom', 3: 'rebirth', 4: 'gaze', 5: 'flyover', 6: 'pierce', 7: 'three' },
+          kinds: { 0: 'fireball', 1: 'holy', 2: 'venom', 3: 'rebirth', 4: 'gaze', 5: 'flyover', 6: 'pierce', 7: 'three', 8: 'chain' },
           fireball: { radius: 150, push: 460, pushMin: 0.5, pillarDmg: 6 },  // dragon: pieces in radius → dragons, pushed outward at push × (pushMin … 1, more near the centre)
           holy: { radius: 160, gatherT: 0.9, accel: 2600, vmax: 600 },          // unicorn: cups around turn into unicorns and are drawn together
           venom: { radius: 110, shots: 3, pillarDmg: 3 },                       // hydra: a pool for `shots` shots; any piece touching it → hydra; frees stone, corrodes pillars
@@ -53,6 +53,7 @@ const CONFIG = {
           gaze: { angle: 20, range: 700, shots: 3, radius: 140 },               // basilisk (at launch): pieces in a cone (± angle°, range) ahead turn to stone for `shots` shots, then become basilisks
           pierce: { speed: 1600, z: 18 },                                       // scorpion man (at launch): a sting flies straight at `speed` through pieces (each → scorpion man) to a wall or pillar
           three: { spread: 22, speedK: 1, radius: 110 },                        // chimera (at launch): three heads fan out ± spread°; a head touching a piece becomes it (kind + tier) and merges
+          chain: { hops: 7, reach: 200, hopT: 0.12, radius: 110 },             // septyx (when the cup rests): a blue flame tail hops to the nearest not-yet-hit piece (centre distance ≤ reach), up to `hops`, one hop every hopT s; each becomes a septyx
           flyover: { speed: 900, minT: 0.45, maxT: 1.1, arc: 160, lineGap: 20, near: 2, pullT: 0.9, radius: 110 },
           slowmo: { t: 0.7, k: 0.3 } },
   // Rune pillars (modes with pillars: true, i.e. Classic): fixed stones that cups bounce off. `count[lv]` = pillars on
