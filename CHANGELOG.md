@@ -6,6 +6,9 @@ Versioning (`major.minor.patch`):
 - **major**: new mode, new core mechanic (e.g. items, special tables, obstacles), big physics change.
 - Doc/test-only changes don't release. Release with `node tools/release.js patch|minor|major -m "..."`.
 
+## 19.4.0 — 2026-12-03 (minor)
+- Septyx (七尾焰凰) joins as the 9th creature: after the finale, tame it for 1200 VP; its Seven-Tail Chain sends a blue flame hopping across up to 7 pieces (save v11)
+
 ## 19.3.5 — 2026-11-26 (patch)
 - Creatures keep their surprised face for 1.2 s after a bump (piece or wall), not only while sliding fast
 
